@@ -1,0 +1,126 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BotSell Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080f20;color:white;font-family:Arial,sans-serif;padding:25px}
+h1{color:#55aaff}
+.container{max-width:1100px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px;margin:25px 0}
+.card{background:#111d35;padding:22px;border-radius:15px;border:1px solid #243653}
+.card p{color:#aabbd5;margin:0}
+.card h2{font-size:30px;margin:12px 0 0}
+table{width:100%;border-collapse:collapse;background:#111d35;border-radius:12px;overflow:hidden}
+th,td{padding:14px;text-align:left;border-bottom:1px solid #263653}
+button,select{padding:9px;border:0;border-radius:7px}
+button{background:#2587ff;color:white;cursor:pointer}
+#message{color:#ffaaaa}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🚀 BotSell Admin</h1>
+<p>Do‘kon boshqaruv paneli</p>
+
+<div class="grid">
+<div class="card"><p>FAU — kunlik faol</p><h2 id="fau">0</h2></div>
+<div class="card"><p>WAU — haftalik faol</p><h2 id="wau">0</h2></div>
+<div class="card"><p>MAU — oylik faol</p><h2 id="mau">0</h2></div>
+<div class="card"><p>Jami buyurtmalar</p><h2 id="orders">0</h2></div>
+</div>
+
+<h2>📦 Buyurtmalar</h2>
+<p id="message"></p>
+<table>
+<thead>
+<tr>
+<th>ID</th><th>Mahsulot</th><th>Narx</th><th>Telegram ID</th><th>Holat</th><th>Yangilash</th>
+</tr>
+</thead>
+<tbody id="orderList"></tbody>
+</table>
+</div>
+
+<script>
+const API = '/shop';
+
+async function loadAnalytics(){
+  try{
+    const response = await fetch(API + '/analytics');
+    if(!response.ok) throw new Error();
+    const data = await response.json();
+
+    document.getElementById('fau').textContent = data.FAU;
+    document.getElementById('wau').textContent = data.WAU;
+    document.getElementById('mau').textContent = data.MAU;
+  }catch{
+    document.getElementById('message').textContent =
+      'Statistikani yuklashda xatolik.';
+  }
+}
+
+async function loadOrders(){
+  try{
+    const response = await fetch(API + '/orders');
+    if(!response.ok) throw new Error();
+    const orders = await response.json();
+
+    document.getElementById('orders').textContent = orders.length;
+
+    document.getElementById('orderList').innerHTML = orders.map(order => `
+      <tr>
+        <td>${order.id}</td>
+        <td>${order.product.name}</td>
+        <td>${Number(order.product.price).toLocaleString('uz-UZ')} so‘m</td>
+        <td>${order.telegramId}</td>
+        <td>${order.status}</td>
+        <td>
+          <select id="status-${order.id}">
+            <option ${order.status==='Yangi'?'selected':''}>Yangi</option>
+            <option ${order.status==='Jarayonda'?'selected':''}>Jarayonda</option>
+            <option ${order.status==='Bajarildi'?'selected':''}>Bajarildi</option>
+            <option ${order.status==='Bekor qilindi'?'selected':''}>Bekor qilindi</option>
+          </select>
+          <button onclick="updateOrder(${order.id})">Saqlash</button>
+        </td>
+      </tr>
+    `).join('');
+  }catch{
+    document.getElementById('message').textContent =
+      'Buyurtmalarni yuklashda xatolik.';
+  }
+}
+
+async function updateOrder(id){
+  const status = document.getElementById('status-' + id).value;
+
+  try{
+    const response = await fetch(API + '/orders/' + id,{
+      method:'PATCH',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({status})
+    });
+
+    if(!response.ok) throw new Error();
+
+    document.getElementById('message').textContent =
+      'Buyurtma holati yangilandi!';
+    loadOrders();
+  }catch{
+    document.getElementById('message').textContent =
+      'Yangilashda xatolik yuz berdi.';
+  }
+}
+
+loadAnalytics();
+loadOrders();
+
+setInterval(loadAnalytics,10000);
+setInterval(loadOrders,10000);
+</script>
+</body>
+</html>
